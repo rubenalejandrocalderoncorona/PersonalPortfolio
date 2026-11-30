@@ -1035,3 +1035,33 @@ def test_no_genai_warning_leaves_stdout_and_json_alone(tmp_path, capsys):
     captured = capsys.readouterr()
     assert json.loads(captured.out) == {"repetition": []}
     assert "gen_ai" in captured.err
+
+
+@pytest.mark.parametrize("option,value,detectors,flag", [
+    ("cycle_repeats", 5, "repetition", "--cycle-repeats"),
+    ("repeat_min", 3, "mismatch", "--repeat-min"),
+    ("mismatch_threshold", 0.5, "repetition", "--mismatch-threshold"),
+])
+def test_option_for_a_detector_that_is_not_running_warns(clean_trace_path, capsys, option, value, detectors, flag):
+    """--cycle-repeats 5 without the cycle detector looks like cycle
+    detection is on, but does nothing."""
+    args = make_args(clean_trace_path, detectors=detectors, **{option: value})
+    _run_check(args)
+    err = capsys.readouterr().err
+    assert f"warning: {flag} has no effect" in err
+
+
+def test_option_for_a_running_detector_does_not_warn(clean_trace_path, capsys):
+    args = make_args(clean_trace_path, detectors="repetition,cycle", cycle_repeats=5, repeat_min=3)
+    assert _run_check(args) == 0
+    assert "no effect" not in capsys.readouterr().err
+
+
+def test_default_values_never_warn(clean_trace_path, capsys):
+    assert _run_check(make_args(clean_trace_path, detectors="repetition")) == 0
+    assert "no effect" not in capsys.readouterr().err
+
+
+def test_unused_option_warning_does_not_change_the_exit_code(clean_trace_path):
+    args = make_args(clean_trace_path, detectors="repetition", cycle_repeats=5)
+    assert _run_check(args) == 0

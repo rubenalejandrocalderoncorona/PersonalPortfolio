@@ -281,6 +281,29 @@ def _has_genai_attributes(spans):
     )
 
 
+# (flag, attribute on args, default, the detector the flag tunes)
+_DETECTOR_OPTIONS = (
+    ("--repeat-min", "repeat_min", 2, "repetition"),
+    ("--cycle-repeats", "cycle_repeats", 3, "cycle"),
+    ("--mismatch-threshold", "mismatch_threshold", 0.3, "mismatch"),
+)
+
+
+def _warn_about_unused_options(args, detector_names):
+    """Say so when a flag is changed for a detector that is not running.
+
+    `--cycle-repeats 5` without `--detectors ...,cycle` looks like cycle
+    detection is on, but the flag does nothing.
+    """
+    for flag, attribute, default, detector in _DETECTOR_OPTIONS:
+        if getattr(args, attribute) != default and detector not in detector_names:
+            print(
+                f"warning: {flag} has no effect because the {detector} detector is not "
+                f"running (add it with --detectors {','.join(detector_names + [detector])})",
+                file=sys.stderr,
+            )
+
+
 def _run_check(args):
     trace_paths = args.trace_paths
     if "-" in trace_paths and len(trace_paths) > 1:
@@ -320,6 +343,8 @@ def _run_check(args):
             file=sys.stderr,
         )
         return 2
+
+    _warn_about_unused_options(args, detector_names)
 
     detector_kwargs = {
         "mismatch": {"threshold": args.mismatch_threshold},
