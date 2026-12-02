@@ -1065,3 +1065,12 @@ def test_default_values_never_warn(clean_trace_path, capsys):
 def test_unused_option_warning_does_not_change_the_exit_code(clean_trace_path):
     args = make_args(clean_trace_path, detectors="repetition", cycle_repeats=5)
     assert _run_check(args) == 0
+
+
+def test_top_level_help_describes_the_tool_and_each_command():
+    """`--help` used to show only "{hello,check}" with nothing saying what
+    either command does."""
+    out = _run_cli("--help").stdout
+    assert "Lint OpenTelemetry GenAI traces" in out
+    assert "check trace files" in out
+    assert "{hello,check}" in out

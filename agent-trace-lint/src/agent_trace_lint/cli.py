@@ -417,16 +417,24 @@ def _run_check(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="agent-trace-lint")
+    parser = argparse.ArgumentParser(
+        prog="agent-trace-lint",
+        description=(
+            "Lint OpenTelemetry GenAI traces of AI agents for stuck loops "
+            "(repeated tool calls) and steps that don't match the agent's "
+            "stated reasoning."
+        ),
+    )
     parser.add_argument(
         "--version", action="version", version=f"%(prog)s {__version__}"
     )
     subparsers = parser.add_subparsers(dest="command")
 
-    subparsers.add_parser("hello")
+    subparsers.add_parser("hello", help="print a message to confirm the tool runs")
 
     check_parser = subparsers.add_parser(
         "check",
+        help="check trace files for repeated calls, loops and mismatched steps",
         epilog=(
             "exit codes: 0 clean, 1 findings reported (0 with --exit-zero), "
             "2 error (bad path, invalid JSON, bad flag value, or the embedding "
