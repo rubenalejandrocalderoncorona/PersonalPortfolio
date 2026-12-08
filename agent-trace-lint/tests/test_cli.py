@@ -647,7 +647,8 @@ def test_github_format_names_the_file_for_each_of_several_traces(clean_trace_pat
                      detectors="repetition,cycle", fmt="github")
     assert _run_check(args) == 1
 
-    lines = capsys.readouterr().out.splitlines()
+    # The empty first file gets a ::warning; only the findings are counted here.
+    lines = [l for l in capsys.readouterr().out.splitlines() if l.startswith("::error ")]
     assert len(lines) == 2
     assert f"file={SAMPLE_TRACE_PATH}," in lines[0]
     assert f"file={ping_pong_trace_path}," in lines[1] and "agent-trace-lint%3A cycle" in lines[1]
@@ -659,8 +660,10 @@ def test_github_format_from_stdin_has_no_file_property(monkeypatch, capsys):
     assert capsys.readouterr().out.startswith("::error title=agent-trace-lint%3A repetition::")
 
 
-def test_github_format_says_so_when_clean(clean_trace_path, capsys):
-    assert _run_check(make_args(clean_trace_path, detectors="repetition", fmt="github")) == 0
+def test_github_format_says_so_when_clean(tmp_path, capsys):
+    path = tmp_path / "clean.json"
+    path.write_text(json.dumps([{"attributes": {"gen_ai.operation.name": "chat"}}]))
+    assert _run_check(make_args(path, detectors="repetition", fmt="github")) == 0
     assert capsys.readouterr().out.strip() == "no issues detected"
 
 
@@ -1074,3 +1077,26 @@ def test_top_level_help_describes_the_tool_and_each_command():
     assert "Lint OpenTelemetry GenAI traces" in out
     assert "check trace files" in out
     assert "{hello,check}" in out
+
+
+@pytest.mark.parametrize("content,expected", [
+    ([], "no spans found"),
+    ([{"name": "GET /", "attributes": {"http.method": "GET"}}], "none carry gen_ai.* attributes"),
+])
+def test_github_format_annotates_files_where_nothing_was_checked(tmp_path, capsys, content, expected):
+    """A plain stderr warning is invisible on a green GitHub Actions run."""
+    path = tmp_path / "trace.json"
+    path.write_text(json.dumps(content))
+    assert _run_check(make_args(path, detectors="repetition", fmt="github")) == 0
+    captured = capsys.readouterr()
+    line = captured.out.splitlines()[0]
+    assert line.startswith("::warning file=")
+    assert ",title=agent-trace-lint::" in line
+    assert expected in line
+    assert "warning:" not in captured.err
+
+
+def test_github_warning_from_stdin_has_no_file_property(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "stdin", io.StringIO("[]"))
+    assert _run_check(make_args("-", detectors="repetition", fmt="github")) == 0
+    assert capsys.readouterr().out.startswith("::warning title=agent-trace-lint::no spans found in stdin")

@@ -115,6 +115,8 @@ In GitHub Actions, `--format github` prints each finding as a workflow annotatio
 - run: agent-trace-lint check traces/*.json --format github
 ```
 
+A file where nothing could be checked (no spans, or no `gen_ai.*` attributes) becomes a `::warning` annotation, so a green run still shows it.
+
 Pass `-` as the trace path to read from stdin instead of a file (it can't be combined with other paths) -- useful when your trace exporter writes to a pipe rather than disk in CI:
 
 ```bash

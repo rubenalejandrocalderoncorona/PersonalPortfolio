@@ -304,6 +304,20 @@ def _warn_about_unused_options(args, detector_names):
             )
 
 
+def _warn_nothing_checked(message, path, output_format):
+    """Warn that a file passed without anything being looked at.
+
+    In GitHub Actions a plain stderr line stays buried in the log of a green
+    step, so --format github makes it an annotation instead.
+    """
+    if output_format != "github":
+        print(f"warning: {message}", file=sys.stderr)
+        return
+    properties = [] if path == "-" else [f"file={_escape_annotation_property(path)}"]
+    properties.append("title=agent-trace-lint")
+    print(f"::warning {','.join(properties)}::{_escape_annotation_data(message)}")
+
+
 def _run_check(args):
     trace_paths = args.trace_paths
     if "-" in trace_paths and len(trace_paths) > 1:
@@ -383,14 +397,15 @@ def _run_check(args):
         if not spans:
             # An empty export (exporter wrote nothing, wrong file) looks the
             # same as a healthy agent, so say that nothing was checked.
-            print(f"warning: no spans found in {source}; nothing was checked", file=sys.stderr)
+            _warn_nothing_checked(f"no spans found in {source}; nothing was checked", path, args.format)
         elif not _has_genai_attributes(spans):
             # Ordinary HTTP/database spans from an app without GenAI
             # instrumentation would also report "no issues".
-            print(
-                f"warning: {source} has {len(spans)} span(s) but none carry gen_ai.* "
+            _warn_nothing_checked(
+                f"{source} has {len(spans)} span(s) but none carry gen_ai.* "
                 "attributes, so there was nothing to check (is GenAI instrumentation on?)",
-                file=sys.stderr,
+                path,
+                args.format,
             )
 
         all_results[path] = results
