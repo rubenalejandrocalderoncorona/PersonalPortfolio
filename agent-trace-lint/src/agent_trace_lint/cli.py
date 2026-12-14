@@ -1,5 +1,6 @@
 import argparse
 import codecs
+import difflib
 import json
 import os
 import sys
@@ -336,8 +337,16 @@ def _run_check(args):
 
     unknown = [name for name in detector_names if name not in DETECTORS]
     if unknown:
+        hints = []
+        for name in unknown:
+            # Detector names are matched exactly, so "Repetition" and
+            # "repetiton" fail; say which one was probably meant.
+            close = difflib.get_close_matches(name.lower(), DETECTORS, n=1)
+            if close:
+                hints.append(f"{name} -> did you mean {close[0]}?")
+        hint = f" ({'; '.join(hints)})" if hints else ""
         print(
-            f"error: unknown detector(s): {', '.join(unknown)} (choices: {', '.join(DETECTORS)})",
+            f"error: unknown detector(s): {', '.join(unknown)}{hint} (choices: {', '.join(DETECTORS)})",
             file=sys.stderr,
         )
         return 2

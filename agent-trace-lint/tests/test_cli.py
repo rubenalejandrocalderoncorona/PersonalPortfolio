@@ -1100,3 +1100,23 @@ def test_github_warning_from_stdin_has_no_file_property(monkeypatch, capsys):
     monkeypatch.setattr(sys, "stdin", io.StringIO("[]"))
     assert _run_check(make_args("-", detectors="repetition", fmt="github")) == 0
     assert capsys.readouterr().out.startswith("::warning title=agent-trace-lint::no spans found in stdin")
+
+
+@pytest.mark.parametrize("typed,meant", [
+    ("repetiton", "repetition"),
+    ("Repetition", "repetition"),
+    ("cycles", "cycle"),
+    ("mismach", "mismatch"),
+])
+def test_unknown_detector_suggests_the_closest_name(clean_trace_path, capsys, typed, meant):
+    assert _run_check(make_args(clean_trace_path, detectors=typed)) == 2
+    err = capsys.readouterr().err
+    assert f"{typed} -> did you mean {meant}?" in err
+    assert "(choices: repetition, mismatch, cycle)" in err
+
+
+def test_unknown_detector_with_no_close_match_adds_no_suggestion(clean_trace_path, capsys):
+    assert _run_check(make_args(clean_trace_path, detectors="zzzz")) == 2
+    err = capsys.readouterr().err
+    assert "did you mean" not in err
+    assert "unknown detector(s): zzzz (choices:" in err
